@@ -1,8 +1,8 @@
 import Foundation
 
-// MARK: - Primitive Token
+// MARK: - 原子色值 Token
 
-/// Platform-agnostic RGBA color token represented by 24-bit RGB hex and alpha.
+/// 跨平台 RGBA 颜色 Token，由 24 位 RGB 十六进制值与透明度组成。
 public struct SoulCanvasColorToken: Codable, Equatable, Hashable, Sendable {
     public let hex: UInt32
     public let alpha: Double
@@ -16,39 +16,48 @@ public struct SoulCanvasColorToken: Codable, Equatable, Hashable, Sendable {
     public var green: Double { Double((hex >> 8) & 0xFF) / 255.0 }
     public var blue: Double { Double(hex & 0xFF) / 255.0 }
 
+    /// 返回修改透明度后的新颜色 Token。
     public func withAlpha(_ newAlpha: Double) -> SoulCanvasColorToken {
         SoulCanvasColorToken(hex: hex, alpha: newAlpha)
     }
 }
 
-// MARK: - Protocol-Oriented Token Contracts
+// MARK: - 面向协议的 Token 契约
 
-/// Minimum backdrop & glass surface tokens required to render a Soul Canvas ambient theme.
+/// 渲染 Soul Canvas 氛围背景与磨砂玻璃表面所需的最小必要 Token 协议。
 public protocol SoulCanvasSurfaceTokens: Sendable {
-    /// Primary top-leading background color.
+    /// 主背景左上角基底色。
     var baseColor: SoulCanvasColorToken { get }
-    /// Secondary bottom-trailing background depth color.
+    /// 主背景右下角压底深色。
     var deepColor: SoulCanvasColorToken { get }
-    /// Translucent unifying veil rendered above ambient light blobs.
+    /// 覆盖在氛围光斑之上的半透明柔光统一层。
     var overlayColor: SoulCanvasColorToken { get }
-    /// Subtle color tint layered over system blur material inside frosted glass cards.
+    /// 叠加在系统磨砂玻璃材质上的微弱着色层。
     var glassTintColor: SoulCanvasColorToken { get }
-    /// Organic radial glow blobs (recommended: 3 colors — primary glow, soft highlight, deep anchor).
+    /// 漂浮有机径向光斑色组（建议提供 3 个：主光晕、柔高亮、深压底）。
     var blobColors: [SoulCanvasColorToken] { get }
-    /// Representative solid swatch color used in theme pickers.
+    /// 主题选择器中展示的代表圆点色。
     var swatchColor: SoulCanvasColorToken { get }
 }
 
-/// Semantic foreground, border, and state accent tokens.
-/// Default values are provided via protocol extension so custom themes only override what they need.
+/// 语义前景、边框与状态强调色 Token 协议。
+/// 已通过协议扩展提供高可读性默认值，自定义主题仅需按需覆写。
 public protocol SoulCanvasSemanticTokens: Sendable {
+    /// 主标题与正文文字颜色。
     var primaryText: SoulCanvasColorToken { get }
+    /// 次级说明与元信息文字颜色。
     var secondaryText: SoulCanvasColorToken { get }
+    /// 占位符与页脚弱提示文字颜色。
     var mutedText: SoulCanvasColorToken { get }
+    /// 磨砂玻璃卡片的描边微光色。
     var glassBorder: SoulCanvasColorToken { get }
+    /// 正向状态、已开启或勾选强调色。
     var positiveAccent: SoulCanvasColorToken { get }
+    /// 警示、逾期或删除操作强调色。
     var destructiveAccent: SoulCanvasColorToken { get }
+    /// 次级辅助控件着色。
     var controlTint: SoulCanvasColorToken { get }
+    /// 纯白按钮与选中胶囊上的深墨文字颜色。
     var darkInk: SoulCanvasColorToken { get }
 }
 
@@ -63,33 +72,36 @@ public extension SoulCanvasSemanticTokens {
     var darkInk: SoulCanvasColorToken { SoulCanvasThemeSpec.defaultDarkInk }
 }
 
-/// Core protocol representing any Soul Canvas theme.
-/// Conform your own app-specific `enum` or `struct` directly to this protocol to plug into all UIKit/SwiftUI/WidgetKit components.
+/// Soul Canvas 主题核心协议。
+/// 宿主 App 可让自己的 `enum` 或 `struct` 直接遵循此协议，即可无缝接入全部 UIKit / SwiftUI / WidgetKit 组件。
 public protocol SoulCanvasThemeProtocol: SoulCanvasSurfaceTokens, SoulCanvasSemanticTokens, Sendable {
+    /// 主题唯一标识（用于持久化与选中态匹配）。
     var id: String { get }
+    /// 面向用户展示的主题名称。
     var displayTitle: String { get }
+    /// 主题简短氛围描述（可选，默认空字符串）。
     var subtitle: String { get }
 }
 
 public extension SoulCanvasThemeProtocol {
     var subtitle: String { "" }
 
-    /// Captures a concrete, `Codable` & `Equatable` value snapshot of any conforming theme.
+    /// 将任意遵循 `SoulCanvasThemeProtocol` 的主题转换为可编码、可判等的值类型快照。
     var themeSpec: SoulCanvasThemeSpec {
         SoulCanvasThemeSpec(theme: self)
     }
 }
 
-// MARK: - Storage & Provider Protocols
+// MARK: - 持久化与提供者协议
 
-/// Persistence abstraction for storing and restoring the active theme identifier.
+/// 主题选中标识的持久化抽象协议，可按需替换为 App Group、iCloud、Keychain 或测试内存存储。
 @MainActor
 public protocol SoulCanvasThemeStorage: AnyObject {
     func loadSelectedThemeID() -> String?
     func saveSelectedThemeID(_ themeID: String)
 }
 
-/// Default `UserDefaults`-backed theme storage (supports standard or App Group suites).
+/// 默认基于 `UserDefaults` 的主题持久化实现（支持标准存储或 App Group 共享套件）。
 @MainActor
 public final class UserDefaultsThemeStorage: SoulCanvasThemeStorage {
     private let userDefaults: UserDefaults
@@ -112,7 +124,7 @@ public final class UserDefaultsThemeStorage: SoulCanvasThemeStorage {
     }
 }
 
-/// Provider contract for managing and switching themes inside a host application.
+/// 宿主 App 管理与切换主题的提供者协议。
 @MainActor
 public protocol SoulCanvasThemeProviding: AnyObject {
     var availableThemes: [SoulCanvasThemeSpec] { get }
@@ -121,9 +133,9 @@ public protocol SoulCanvasThemeProviding: AnyObject {
     func select(themeID: String)
 }
 
-// MARK: - Concrete Value Snapshot & Built-In Presets
+// MARK: - 主题值快照与内置预设
 
-/// Concrete `Codable`, `Equatable`, `Hashable` snapshot of a `SoulCanvasThemeProtocol`.
+/// 遵循 `SoulCanvasThemeProtocol` 的具体值类型快照（支持 `Codable`、`Equatable`、`Hashable`）。
 public struct SoulCanvasThemeSpec: SoulCanvasThemeProtocol, Codable, Equatable, Hashable, Identifiable, Sendable {
     public let id: String
     public let displayTitle: String
@@ -262,6 +274,7 @@ public struct SoulCanvasThemeSpec: SoulCanvasThemeProtocol, Codable, Equatable, 
         swatchColor: SoulCanvasColorToken(hex: 0xC8B7A2)
     )
 
+    /// 全部内置预设主题列表。
     public static let builtInPresets: [SoulCanvasThemeSpec] = [
         .oliveMoss,
         .lavenderDusk,
@@ -269,7 +282,7 @@ public struct SoulCanvasThemeSpec: SoulCanvasThemeProtocol, Codable, Equatable, 
     ]
 }
 
-/// Built-in preset identifiers directly conforming to `SoulCanvasThemeProtocol`.
+/// 内置三套氛围主题枚举，直接遵循 `SoulCanvasThemeProtocol`。
 public enum SoulCanvasPreset: String, SoulCanvasThemeProtocol, Codable, CaseIterable, Sendable {
     case oliveMoss
     case lavenderDusk
@@ -297,13 +310,14 @@ public enum SoulCanvasPreset: String, SoulCanvasThemeProtocol, Codable, CaseIter
     public var swatchColor: SoulCanvasColorToken { spec.swatchColor }
 }
 
-// MARK: - Default Theme Manager
+// MARK: - 默认主题管理器
 
 public extension Notification.Name {
+    /// 当前主题切换完成后派发的广播通知，`object` 为最新的 `SoulCanvasThemeSpec`。
     static let soulCanvasThemeDidChange = Notification.Name("SoulCanvasTheme.themeDidChange")
 }
 
-/// Turnkey `SoulCanvasThemeProviding` implementation with injectable `SoulCanvasThemeStorage`.
+/// 开箱即用的 `SoulCanvasThemeProviding` 默认实现，支持注入自定义 `SoulCanvasThemeStorage`。
 @MainActor
 public final class SoulCanvasThemeManager: SoulCanvasThemeProviding {
     public static let shared = SoulCanvasThemeManager()
@@ -344,6 +358,7 @@ public final class SoulCanvasThemeManager: SoulCanvasThemeProviding {
         )
     }
 
+    /// 注册或更新一个主题（同 `id` 会覆盖原有配置）。
     public func registerTheme(_ theme: any SoulCanvasThemeProtocol) {
         let spec = theme.themeSpec
         if let index = availableThemes.firstIndex(where: { $0.id == spec.id }) {
@@ -353,10 +368,12 @@ public final class SoulCanvasThemeManager: SoulCanvasThemeProviding {
         }
     }
 
+    /// 切换到指定内置预设主题。
     public func select(preset: SoulCanvasPreset) {
         select(themeID: preset.rawValue)
     }
 
+    /// 按主题 `id` 切换当前主题，并持久化与派发广播。
     public func select(themeID: String) {
         guard let matched = availableThemes.first(where: { $0.id == themeID }),
               matched != currentTheme else {
@@ -367,6 +384,7 @@ public final class SoulCanvasThemeManager: SoulCanvasThemeProviding {
         NotificationCenter.default.post(name: .soulCanvasThemeDidChange, object: matched)
     }
 
+    /// 注册（若尚未注册）并立即切换到指定主题。
     public func select(theme: any SoulCanvasThemeProtocol) {
         registerTheme(theme)
         select(themeID: theme.id)

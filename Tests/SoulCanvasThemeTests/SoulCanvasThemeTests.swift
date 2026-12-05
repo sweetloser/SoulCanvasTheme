@@ -5,8 +5,7 @@ import SwiftUI
 import UIKit
 import XCTest
 
-/// Example host-app custom theme conforming directly to `SoulCanvasThemeProtocol`
-/// while relying on default semantic tokens from protocol extension.
+/// 模拟宿主 App 自定义主题：直接遵循 `SoulCanvasThemeProtocol`，语义 Token 沿用协议默认值。
 private struct OceanMistTheme: SoulCanvasThemeProtocol {
     let id = "oceanMist"
     let displayTitle = "海雾微蓝"
@@ -22,6 +21,7 @@ private struct OceanMistTheme: SoulCanvasThemeProtocol {
     let swatchColor = SoulCanvasColorToken(hex: 0x5B92AD)
 }
 
+/// 内存存储 Mock，用于验证 `SoulCanvasThemeStorage` 依赖注入。
 @MainActor
 private final class InMemoryThemeStorage: SoulCanvasThemeStorage {
     var savedThemeID: String?

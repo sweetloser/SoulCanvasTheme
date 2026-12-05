@@ -2,12 +2,14 @@ import SoulCanvasCore
 import UIKit
 
 public extension SoulCanvasColorToken {
+    /// 转换为 UIKit `UIColor`。
     var uiColor: UIColor {
         UIColor(hex: hex, alpha: CGFloat(alpha))
     }
 }
 
 public extension UIColor {
+    /// 通过 24 位 RGB 十六进制值与透明度初始化 `UIColor`。
     convenience init(hex: UInt32, alpha: CGFloat = 1.0) {
         let red = CGFloat((hex >> 16) & 0xFF) / 255.0
         let green = CGFloat((hex >> 8) & 0xFF) / 255.0
@@ -16,9 +18,9 @@ public extension UIColor {
     }
 }
 
-// MARK: - Protocol-Oriented UIKit Themeable Contract
+// MARK: - 面向协议的 UIKit 换肤契约
 
-/// Conforming UIKit views can respond uniformly to live theme switches without rebuilding view controllers.
+/// 可实时响应主题切换的 UIKit 视图协议，无需重建控制器即可统一刷新配色。
 @MainActor
 public protocol SoulCanvasThemeable: AnyObject {
     func applyTheme(_ theme: any SoulCanvasThemeProtocol, animated: Bool)
@@ -47,7 +49,7 @@ public extension SoulCanvasThemeProtocol {
     var uiDarkInk: UIColor { darkInk.uiColor }
 }
 
-/// UIKit palette convenience enum backed by `SoulCanvasThemeProtocol` (supports built-in presets and custom conforming themes).
+/// UIKit 便捷配色包装枚举，内部映射至 `SoulCanvasThemeProtocol`（支持内置预设与自定义主题）。
 public enum SoulCanvasPalette: Equatable, Sendable {
     case oliveMoss
     case lavenderDusk
@@ -103,9 +105,9 @@ public enum SoulCanvasPalette: Equatable, Sendable {
     public static let darkInk = SoulCanvasThemeSpec.defaultDarkInk.uiColor
 }
 
-// MARK: - Ambient Canvas Background
+// MARK: - 动态氛围光斑背景
 
-/// Animated organic ambient background with serene drifting radial light blobs.
+/// 带三层漂浮径向光斑的动态有机氛围背景视图。
 @MainActor
 public final class AmbientCanvasView: UIView, SoulCanvasThemeable {
     private let baseGradient = CAGradientLayer()
@@ -242,9 +244,9 @@ public final class AmbientCanvasView: UIView, SoulCanvasThemeable {
     }
 }
 
-// MARK: - Frosted Glass Container
+// MARK: - 磨砂玻璃卡片容器
 
-/// Frosted glass container with continuous rounded corners and subtle luminous border.
+/// 连续曲率圆角磨砂玻璃容器，带微弱发光描边；业务子视图请添加到 `contentView`。
 @MainActor
 public final class FrostedGlassView: UIView, SoulCanvasThemeable {
     private let blurView: UIVisualEffectView
@@ -326,9 +328,9 @@ public final class FrostedGlassView: UIView, SoulCanvasThemeable {
     }
 }
 
-// MARK: - Profile Pill & Controls
+// MARK: - 顶部胶囊与操作控件
 
-/// Frosted pill showing avatar initial + title.
+/// 顶部磨砂胶囊视图，展示首字母圆形徽章与名称。
 @MainActor
 public final class UserProfilePillView: UIView, SoulCanvasThemeable {
     private let glassView: FrostedGlassView
@@ -420,7 +422,7 @@ public final class UserProfilePillView: UIView, SoulCanvasThemeable {
     }
 }
 
-/// Circular frosted icon button (default 40x40).
+/// 圆形磨砂玻璃图标按钮（默认 40×40），常用于导航栏返回、设置、删除等操作。
 @MainActor
 public final class GlassCircleButton: UIControl, SoulCanvasThemeable {
     private let glassView: FrostedGlassView
@@ -491,7 +493,7 @@ public final class GlassCircleButton: UIControl, SoulCanvasThemeable {
     }
 }
 
-/// Crisp white floating circle action button.
+/// 纯白悬浮圆形主操作按钮（自带柔和投影与按压缩放动效）。
 @MainActor
 public final class WhiteCircleActionButton: UIButton {
     public init(systemName: String, diameter: CGFloat = 46, iconPointSize: CGFloat = 18) {
@@ -528,7 +530,7 @@ public final class WhiteCircleActionButton: UIButton {
     }
 }
 
-/// Full-width crisp white rounded CTA button with trailing SF Symbol icon.
+/// 全宽纯白圆角主 CTA 按钮，左侧展示标题、右侧展示 SF Symbol 图标。
 @MainActor
 public final class WhiteCTAButton: UIControl {
     private let titleLabel = UILabel()
@@ -593,7 +595,7 @@ public final class WhiteCTAButton: UIControl {
     }
 }
 
-/// Custom frosted pill segmented toggle.
+/// 磨砂胶囊分段切换控件，替代系统默认灰色 `UISegmentedControl`。
 @MainActor
 public final class GlassPillSegmentControl: UIView, SoulCanvasThemeable {
     private let glassView: FrostedGlassView
@@ -706,7 +708,7 @@ public final class GlassPillSegmentControl: UIView, SoulCanvasThemeable {
     }
 }
 
-/// Drop-in visual swatch selector card for switching any `SoulCanvasThemeProtocol` themes inside a Settings screen.
+/// 可直接嵌入设置页的主题圆点选择卡片，支持任意 `SoulCanvasThemeProtocol` 列表。
 @MainActor
 public final class SoulCanvasThemePickerView: UIView, SoulCanvasThemeable {
     private let card: FrostedGlassView
@@ -839,11 +841,12 @@ public final class SoulCanvasThemePickerView: UIView, SoulCanvasThemeable {
     }
 }
 
-// MARK: - Staggered Motion & Hero Typography
+// MARK: - 错峰入场动效与大标题排版
 
-/// Staggered spring entrance animation & hero typography helpers.
+/// 错峰弹性入场动画与 Hero 大标题排版辅助工具。
 @MainActor
 public enum SoulCanvasMotion {
+    /// 预置入场前的透明与下移状态（建议在 `viewDidLoad` 调用）。
     public static func prepareStaggered(_ views: [UIView]) {
         for view in views {
             view.alpha = 0
@@ -851,6 +854,7 @@ public enum SoulCanvasMotion {
         }
     }
 
+    /// 按 45ms 间隔依次弹性浮现视图（建议在首次 `viewDidAppear` 调用）。
     public static func revealStaggered(_ views: [UIView]) {
         for (index, view) in views.enumerated() {
             UIView.animate(
@@ -866,11 +870,13 @@ public enum SoulCanvasMotion {
         }
     }
 
+    /// 一次性执行预置并立即播放错峰入场动画。
     public static func animateStaggered(_ views: [UIView]) {
         prepareStaggered(views)
         revealStaggered(views)
     }
 
+    /// 生成带紧致字距与柔和行高的大标题富文本。
     public static func heroAttributedText(_ text: String, fontSize: CGFloat = 36) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineHeightMultiple = 1.08

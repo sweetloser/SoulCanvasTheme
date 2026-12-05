@@ -2,6 +2,7 @@ import SoulCanvasCore
 import SwiftUI
 
 public extension SoulCanvasColorToken {
+    /// 转换为 SwiftUI `Color`。
     var swiftUIColor: Color {
         Color(red: red, green: green, blue: blue, opacity: alpha)
     }
@@ -23,14 +24,14 @@ public extension SoulCanvasThemeProtocol {
     var swiftUIDarkInk: Color { darkInk.swiftUIColor }
 }
 
-// MARK: - SwiftUI Environment Integration
+// MARK: - SwiftUI 环境值注入
 
 private struct SoulCanvasThemeEnvironmentKey: EnvironmentKey {
     static let defaultValue: SoulCanvasThemeSpec = .oliveMoss
 }
 
 public extension EnvironmentValues {
-    /// Active Soul Canvas theme propagated through the SwiftUI environment.
+    /// 在 SwiftUI 视图树中向下传递的当前 Soul Canvas 主题。
     var soulCanvasTheme: SoulCanvasThemeSpec {
         get { self[SoulCanvasThemeEnvironmentKey.self] }
         set { self[SoulCanvasThemeEnvironmentKey.self] = newValue }
@@ -38,15 +39,15 @@ public extension EnvironmentValues {
 }
 
 public extension View {
-    /// Injects any `SoulCanvasThemeProtocol` into the SwiftUI environment for child views.
+    /// 将任意遵循 `SoulCanvasThemeProtocol` 的主题注入当前 SwiftUI 环境。
     func soulCanvasTheme(_ theme: any SoulCanvasThemeProtocol) -> some View {
         environment(\.soulCanvasTheme, theme.themeSpec)
     }
 }
 
-// MARK: - Ambient Background & Frosted Glass Modifier
+// MARK: - 氛围渐变背景与磨砂玻璃修饰符
 
-/// Reusable SwiftUI ambient gradient & radial glow backdrop (ideal for both SwiftUI screens and WidgetKit).
+/// 适用于 SwiftUI 页面与 WidgetKit 小组件的氛围渐变及径向微光背景。
 public struct SoulCanvasAmbientBackground: View {
     public let spec: SoulCanvasThemeSpec
     public let glowRadius: CGFloat
@@ -94,7 +95,7 @@ public struct SoulCanvasAmbientBackground: View {
     }
 }
 
-/// Reusable frosted glass card modifier for SwiftUI apps.
+/// SwiftUI 磨砂玻璃卡片视图修饰符（叠加系统材质、玻璃着色层与连续圆角微光描边）。
 public struct SoulCanvasGlassModifier: ViewModifier {
     public let spec: SoulCanvasThemeSpec
     public let cornerRadius: CGFloat
