@@ -4,5 +4,5 @@
 xcodeproj/
 xcuserdata/
 DerivedData/
-.swiftpm/xcode/xcuserdata/
+.swiftpm/
 Package.resolved
