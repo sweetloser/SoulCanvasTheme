@@ -1,50 +1,52 @@
 # SwiftUI 与 WidgetKit 接入指南
 
-`SoulCanvasSwiftUI` 仅依赖 `SoulCanvasCore` 与 Apple 原生 `SwiftUI`，**不包含任何 UIKit 代码**，因此既可直接用于纯 SwiftUI App，也非常适合嵌入 **WidgetKit 桌面/锁屏小组件** 与 **Live Activity**。
+`SoulCanvasSwiftUI` 仅依赖 `SoulCanvasCore` 与原生 `SwiftUI`，零 UIKit 依赖，适合纯 SwiftUI App、WidgetKit 桌面/锁屏小组件与 Live Activity。
 
 ---
 
-## 1. 核心 API
+## 1. Environment 注入（推荐用于 SwiftUI App）
 
-### 1.1 `SoulCanvasAmbientBackground`
-渲染与 UIKit `AmbientCanvasView` 一致的双色基底渐变 + 双层径向微光背景：
+根视图使用 `.soulCanvasTheme(_:)` 注入任意遵循 `SoulCanvasThemeProtocol` 的主题，任意子视图通过 `@Environment(\.soulCanvasTheme)` 读取全部 Token：
 
 ```swift
 import SoulCanvasSwiftUI
 import SwiftUI
 
-SoulCanvasAmbientBackground(preset: .oliveMoss)
-// 或传入自定义 SoulCanvasThemeSpec 与光斑半径
-SoulCanvasAmbientBackground(spec: myCustomSpec, glowRadius: 180)
-```
+struct RootView: View {
+    @State private var currentTheme: any SoulCanvasThemeProtocol = SoulCanvasPreset.lavenderDusk
 
-### 1.2 `.soulCanvasGlass(...)` 磨砂卡片修饰符
-快速为任意 SwiftUI 容器叠加 `.ultraThinMaterial` + 主题玻璃着色层 + 白色微光连续圆角描边：
-
-```swift
-VStack(alignment: .leading, spacing: 8) {
-    Text("今日聚焦")
-        .font(.headline)
-        .foregroundStyle(.white)
-    Text("轻盈而克制的卡片容器")
-        .font(.subheadline)
-        .foregroundStyle(.white.opacity(0.72))
+    var body: some View {
+        HomeContentView()
+            .soulCanvasTheme(currentTheme)
+    }
 }
-.padding(18)
-.soulCanvasGlass(preset: .lavenderDusk, cornerRadius: 22, borderOpacity: 0.24)
-```
 
-### 1.3 SwiftUI 颜色扩展
-`SoulCanvasThemeSpec` 直接提供以下 `SwiftUI.Color` 便捷属性：
-- `spec.swiftUIBaseColor` / `spec.swiftUIDeepColor`
-- `spec.swiftUIGlassTint` / `spec.swiftUISwatchColor`
-- `spec.swiftUIPositiveAccent` / `spec.swiftUIDestructiveAccent` / `spec.swiftUIDarkInk`
+struct HomeContentView: View {
+    @Environment(\.soulCanvasTheme) private var theme
+
+    var body: some View {
+        ZStack {
+            SoulCanvasAmbientBackground(theme: theme)
+                .ignoresSafeArea()
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("下一条提醒")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(theme.swiftUIPositiveAccent)
+                Text("喝一杯温水")
+                    .font(.headline)
+                    .foregroundStyle(theme.swiftUIPrimaryText)
+            }
+            .padding(20)
+            .soulCanvasGlass(theme: theme, cornerRadius: 22)
+        }
+    }
+}
+```
 
 ---
 
-## 2. WidgetKit 最佳实践（兼容 iOS 16 与 iOS 17+）
-
-iOS 17 起，WidgetKit 要求使用 `.containerBackground(for: .widget)` 提供小组件背景；若你的 App 最低支持 iOS 16，建议封装如下 `ViewModifier`：
+## 2. WidgetKit 兼容封装（iOS 16 & iOS 17+）
 
 ```swift
 import SoulCanvasCore
@@ -53,36 +55,21 @@ import SwiftUI
 import WidgetKit
 
 struct SoulCanvasWidgetBackground: ViewModifier {
-    let spec: SoulCanvasThemeSpec
+    let theme: any SoulCanvasThemeProtocol
 
     func body(content: Content) -> some View {
         if #available(iOS 17.0, *) {
             content.containerBackground(for: .widget) {
-                SoulCanvasAmbientBackground(spec: spec, glowRadius: 180)
+                SoulCanvasAmbientBackground(theme: theme, glowRadius: 180)
             }
         } else {
             content
                 .padding()
-                .background(SoulCanvasAmbientBackground(spec: spec, glowRadius: 180))
+                .background(SoulCanvasAmbientBackground(theme: theme, glowRadius: 180))
         }
     }
 }
 ```
 
-### 锁屏小组件注意点
-对于 `.accessoryRectangular` / `.accessoryCircular` 等锁屏小组件，系统会自动接管渲染材质，**不要**套用 `SoulCanvasAmbientBackground`，仅对 `.systemSmall` / `.systemMedium` / `.systemLarge` 使用背景修饰符即可。
-
----
-
-## 3. 主 App 与 Widget Extension 同步主题
-
-若希望用户在主 App 设置页切换主题后，桌面小组件立即同步变色：
-
-1. 为主 App 和 Widget Extension 配置相同的 **App Group**（例如 `group.com.yourcompany.yourapp`）。
-2. 初始化 `SoulCanvasThemeManager` 时传入共享 `UserDefaults`：
-   ```swift
-   let sharedDefaults = UserDefaults(suiteName: "group.com.yourcompany.yourapp") ?? .standard
-   let themeManager = SoulCanvasThemeManager(userDefaults: sharedDefaults)
-   ```
-3. 主 App 切换主题后调用 `WidgetCenter.shared.reloadAllTimelines()`。
-4. 在 Widget 的 `TimelineProvider` 中从同一个 `UserDefaults(suiteName:)` 读取已保存的 `SoulCanvasPreset`（或 `themeID`），传入 `SoulCanvasAmbientBackground`。
+- 锁屏小组件（`.accessoryRectangular` / `.accessoryCircular`）由系统接管渲染材质，无需套用背景修饰符。
+- 主 App 与小组件共享主题时，给 `UserDefaultsThemeStorage` 传入同一个 App Group `UserDefaults(suiteName:)`，主 App 切换主题后调用 `WidgetCenter.shared.reloadAllTimelines()` 即可实时同步。

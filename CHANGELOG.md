@@ -2,21 +2,22 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范。
 
+## [1.1.0] - 2026-12-06
+
+### Added（面向协议 Token 架构升级，100% 向后兼容 1.0.0）
+- **SoulCanvasCore**：
+  - 抽象 `SoulCanvasSurfaceTokens`（背景/光斑/玻璃表面必要 Token 协议）与 `SoulCanvasSemanticTokens`（文本/边框/语义状态 Token 协议，内置协议默认实现）。
+  - 新增核心协议 `SoulCanvasThemeProtocol`（`SoulCanvasPreset` 与 `SoulCanvasThemeSpec` 均直接遵循）。
+  - 新增 `SoulCanvasThemeStorage`（默认实现 `UserDefaultsThemeStorage`）与 `SoulCanvasThemeProviding` 协议，解耦主题持久化与提供者逻辑。
+  - 新增 `primaryText`、`secondaryText`、`mutedText`、`glassBorder` 语义 Token。
+- **SoulCanvasUIKit**：
+  - 新增 `SoulCanvasThemeable` 协议（`applyTheme(_:animated:)`），`AmbientCanvasView`、`FrostedGlassView`、`UserProfilePillView`、`GlassCircleButton`、`GlassPillSegmentControl`、`SoulCanvasThemePickerView` 统一遵循并支持直接以 `any SoulCanvasThemeProtocol` 初始化。
+  - 新增 `SoulCanvasThemeProtocol` 的 `ui*` 颜色便捷扩展。
+- **SoulCanvasSwiftUI**：
+  - 新增 `EnvironmentValues.soulCanvasTheme` 与 `.soulCanvasTheme(_:)` 视图修饰符。
+  - `SoulCanvasAmbientBackground`、`.soulCanvasGlass(theme:)` 与全部 `swiftUI*` 颜色扩展直接面向 `SoulCanvasThemeProtocol`。
+
 ## [1.0.0] - 2026-12-06
 
 ### Added
-- **SoulCanvasCore**：
-  - `SoulCanvasColorToken`：跨平台 24 位 RGB + Alpha 颜色 Token（`Codable`, `Equatable`, `Hashable`, `Sendable`）。
-  - `SoulCanvasThemeSpec`：完整主题规范模型，支持内置预设与自定义扩展。
-  - `SoulCanvasPreset`：三套内置氛围主题（`oliveMoss` 橄榄苔藓、`lavenderDusk` 薰衣草暮色、`warmSand` 暖沙晨光）。
-  - `SoulCanvasThemeManager`：内置持久化（`UserDefaults`）与 `.soulCanvasThemeDidChange` 广播能力。
-- **SoulCanvasUIKit**：
-  - `SoulCanvasPalette` 及其 `UIColor(hex:alpha:)` 扩展。
-  - `AmbientCanvasView`：三层径向光斑漂浮背景，支持 `applyPalette(_:animated:)` 实时平滑切换。
-  - `FrostedGlassView`、`UserProfilePillView`、`GlassCircleButton`、`GlassPillSegmentControl`、`WhiteCircleActionButton`、`WhiteCTAButton`、`SoulCanvasThemePickerView`。
-  - `SoulCanvasMotion`：错峰弹性入场动画与大标题排版辅助方法。
-- **SoulCanvasSwiftUI**：
-  - `SoulCanvasAmbientBackground`：SwiftUI 与 WidgetKit 通用渐变与径向微光背景。
-  - `SoulCanvasGlassModifier` 与 `.soulCanvasGlass(...)` 视图修饰符。
-- **SoulCanvasTheme**：一站式伞形模块与 5 项核心单元测试（零警告通过）。
-- 完整文档体系（设计规范、UIKit 指南、SwiftUI / WidgetKit 指南、自定义主题扩展指南）。
+- 初始版本发布：内置三套氛围预设（`oliveMoss` / `lavenderDusk` / `warmSand`）、UIKit 磨砂玻璃组件库、SwiftUI / WidgetKit 渐变修饰符与基础单元测试。

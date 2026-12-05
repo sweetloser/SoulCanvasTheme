@@ -16,7 +16,38 @@ public extension UIColor {
     }
 }
 
-/// UIKit palette wrapper backed by `SoulCanvasThemeSpec` (supports both built-in presets and custom themes).
+// MARK: - Protocol-Oriented UIKit Themeable Contract
+
+/// Conforming UIKit views can respond uniformly to live theme switches without rebuilding view controllers.
+@MainActor
+public protocol SoulCanvasThemeable: AnyObject {
+    func applyTheme(_ theme: any SoulCanvasThemeProtocol, animated: Bool)
+}
+
+public extension SoulCanvasThemeable {
+    func applyTheme(_ theme: any SoulCanvasThemeProtocol) {
+        applyTheme(theme, animated: true)
+    }
+}
+
+public extension SoulCanvasThemeProtocol {
+    var uiBaseColor: UIColor { baseColor.uiColor }
+    var uiDeepColor: UIColor { deepColor.uiColor }
+    var uiOverlayColor: UIColor { overlayColor.uiColor }
+    var uiGlassTintColor: UIColor { glassTintColor.uiColor }
+    var uiBlobColors: [UIColor] { blobColors.map(\.uiColor) }
+    var uiSwatchColor: UIColor { swatchColor.uiColor }
+    var uiPrimaryText: UIColor { primaryText.uiColor }
+    var uiSecondaryText: UIColor { secondaryText.uiColor }
+    var uiMutedText: UIColor { mutedText.uiColor }
+    var uiGlassBorder: UIColor { glassBorder.uiColor }
+    var uiPositiveAccent: UIColor { positiveAccent.uiColor }
+    var uiDestructiveAccent: UIColor { destructiveAccent.uiColor }
+    var uiControlTint: UIColor { controlTint.uiColor }
+    var uiDarkInk: UIColor { darkInk.uiColor }
+}
+
+/// UIKit palette convenience enum backed by `SoulCanvasThemeProtocol` (supports built-in presets and custom conforming themes).
 public enum SoulCanvasPalette: Equatable, Sendable {
     case oliveMoss
     case lavenderDusk
@@ -32,6 +63,10 @@ public enum SoulCanvasPalette: Equatable, Sendable {
         case .warmSand:
             self = .warmSand
         }
+    }
+
+    public init(theme: any SoulCanvasThemeProtocol) {
+        self.init(spec: theme.themeSpec)
     }
 
     public init(spec: SoulCanvasThemeSpec) {
@@ -55,12 +90,12 @@ public enum SoulCanvasPalette: Equatable, Sendable {
         }
     }
 
-    public var baseColor: UIColor { spec.baseColor.uiColor }
-    public var deepColor: UIColor { spec.deepColor.uiColor }
-    public var overlayColor: UIColor { spec.overlayColor.uiColor }
-    public var glassTintColor: UIColor { spec.glassTintColor.uiColor }
-    public var blobColors: [UIColor] { spec.blobColors.map(\.uiColor) }
-    public var swatchColor: UIColor { spec.swatchColor.uiColor }
+    public var baseColor: UIColor { spec.uiBaseColor }
+    public var deepColor: UIColor { spec.uiDeepColor }
+    public var overlayColor: UIColor { spec.uiOverlayColor }
+    public var glassTintColor: UIColor { spec.uiGlassTintColor }
+    public var blobColors: [UIColor] { spec.uiBlobColors }
+    public var swatchColor: UIColor { spec.uiSwatchColor }
 
     public static let positiveSage = SoulCanvasThemeSpec.defaultPositiveAccent.uiColor
     public static let drainRose = SoulCanvasThemeSpec.defaultDestructiveAccent.uiColor
@@ -68,17 +103,17 @@ public enum SoulCanvasPalette: Equatable, Sendable {
     public static let darkInk = SoulCanvasThemeSpec.defaultDarkInk.uiColor
 }
 
+// MARK: - Ambient Canvas Background
+
 /// Animated organic ambient background with serene drifting radial light blobs.
 @MainActor
-public final class AmbientCanvasView: UIView {
-    private var palette: SoulCanvasPalette
+public final class AmbientCanvasView: UIView, SoulCanvasThemeable {
     private let baseGradient = CAGradientLayer()
     private var blobLayers: [CAGradientLayer] = []
     private let overlayView = UIView()
     private var hasStartedAnimations = false
 
-    public init(palette: SoulCanvasPalette) {
-        self.palette = palette
+    public init(theme: any SoulCanvasThemeProtocol) {
         super.init(frame: .zero)
         isUserInteractionEnabled = false
 
@@ -104,7 +139,11 @@ public final class AmbientCanvasView: UIView {
             overlayView.bottomAnchor.constraint(equalTo: bottomAnchor)
         ])
 
-        applyPalette(palette, animated: false)
+        applyTheme(theme, animated: false)
+    }
+
+    public convenience init(palette: SoulCanvasPalette) {
+        self.init(theme: palette.spec)
     }
 
     @available(*, unavailable)
@@ -112,18 +151,18 @@ public final class AmbientCanvasView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    public func applyPalette(_ newPalette: SoulCanvasPalette, animated: Bool = true) {
-        palette = newPalette
+    public func applyTheme(_ theme: any SoulCanvasThemeProtocol, animated: Bool = true) {
+        let baseUI = theme.uiBaseColor
+        let overlayUI = theme.uiOverlayColor
+        let blobsUI = theme.uiBlobColors
+        let tailUI = blobsUI.last ?? theme.uiDeepColor
+
         let applyColors = {
-            self.backgroundColor = newPalette.baseColor
-            self.overlayView.backgroundColor = newPalette.overlayColor
-            let tailColor = newPalette.blobColors.last ?? newPalette.deepColor
-            self.baseGradient.colors = [
-                newPalette.baseColor.cgColor,
-                tailColor.cgColor
-            ]
-            for (index, blob) in self.blobLayers.enumerated() where index < newPalette.blobColors.count {
-                let color = newPalette.blobColors[index]
+            self.backgroundColor = baseUI
+            self.overlayView.backgroundColor = overlayUI
+            self.baseGradient.colors = [baseUI.cgColor, tailUI.cgColor]
+            for (index, blob) in self.blobLayers.enumerated() where index < blobsUI.count {
+                let color = blobsUI[index]
                 blob.colors = [
                     color.cgColor,
                     color.withAlphaComponent(0).cgColor
@@ -142,6 +181,10 @@ public final class AmbientCanvasView: UIView {
             applyColors()
             CATransaction.commit()
         }
+    }
+
+    public func applyPalette(_ newPalette: SoulCanvasPalette, animated: Bool = true) {
+        applyTheme(newPalette.spec, animated: animated)
     }
 
     public override func layoutSubviews() {
@@ -199,31 +242,33 @@ public final class AmbientCanvasView: UIView {
     }
 }
 
+// MARK: - Frosted Glass Container
+
 /// Frosted glass container with continuous rounded corners and subtle luminous border.
 @MainActor
-public final class FrostedGlassView: UIView {
+public final class FrostedGlassView: UIView, SoulCanvasThemeable {
     private let blurView: UIVisualEffectView
     private let tintOverlay = UIView()
+    private let borderAlpha: CGFloat
     public let contentView = UIView()
 
     public init(
-        palette: SoulCanvasPalette,
+        theme: any SoulCanvasThemeProtocol,
         cornerRadius: CGFloat = 24,
         borderAlpha: CGFloat = 0.22,
         blurStyle: UIBlurEffect.Style = .systemUltraThinMaterialDark
     ) {
-        blurView = UIVisualEffectView(effect: UIBlurEffect(style: blurStyle))
+        self.blurView = UIVisualEffectView(effect: UIBlurEffect(style: blurStyle))
+        self.borderAlpha = borderAlpha
         super.init(frame: .zero)
 
         layer.cornerRadius = cornerRadius
         layer.cornerCurve = .continuous
         layer.borderWidth = 1
-        layer.borderColor = UIColor.white.withAlphaComponent(borderAlpha).cgColor
         clipsToBounds = true
 
         blurView.translatesAutoresizingMaskIntoConstraints = false
         tintOverlay.translatesAutoresizingMaskIntoConstraints = false
-        tintOverlay.backgroundColor = palette.glassTintColor
         contentView.translatesAutoresizingMaskIntoConstraints = false
 
         addSubview(blurView)
@@ -246,6 +291,17 @@ public final class FrostedGlassView: UIView {
             contentView.trailingAnchor.constraint(equalTo: trailingAnchor),
             contentView.bottomAnchor.constraint(equalTo: bottomAnchor)
         ])
+
+        applyTheme(theme, animated: false)
+    }
+
+    public convenience init(
+        palette: SoulCanvasPalette,
+        cornerRadius: CGFloat = 24,
+        borderAlpha: CGFloat = 0.22,
+        blurStyle: UIBlurEffect.Style = .systemUltraThinMaterialDark
+    ) {
+        self.init(theme: palette.spec, cornerRadius: cornerRadius, borderAlpha: borderAlpha, blurStyle: blurStyle)
     }
 
     @available(*, unavailable)
@@ -253,21 +309,35 @@ public final class FrostedGlassView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    public func applyTheme(_ theme: any SoulCanvasThemeProtocol, animated: Bool = false) {
+        let apply = {
+            self.tintOverlay.backgroundColor = theme.uiGlassTintColor
+            self.layer.borderColor = theme.glassBorder.withAlpha(Double(self.borderAlpha)).uiColor.cgColor
+        }
+        if animated {
+            UIView.animate(withDuration: 0.25, animations: apply)
+        } else {
+            apply()
+        }
+    }
+
     public func applyPalette(_ palette: SoulCanvasPalette) {
-        tintOverlay.backgroundColor = palette.glassTintColor
+        applyTheme(palette.spec, animated: false)
     }
 }
 
+// MARK: - Profile Pill & Controls
+
 /// Frosted pill showing avatar initial + title.
 @MainActor
-public final class UserProfilePillView: UIView {
+public final class UserProfilePillView: UIView, SoulCanvasThemeable {
     private let glassView: FrostedGlassView
     private let avatarView = UIView()
     private let avatarLabel = UILabel()
     private let nameLabel = UILabel()
 
-    public init(palette: SoulCanvasPalette, avatarOnTrailing: Bool = false) {
-        glassView = FrostedGlassView(palette: palette, cornerRadius: 20, borderAlpha: 0.24)
+    public init(theme: any SoulCanvasThemeProtocol, avatarOnTrailing: Bool = false) {
+        glassView = FrostedGlassView(theme: theme, cornerRadius: 20, borderAlpha: 0.24)
         super.init(frame: .zero)
 
         glassView.translatesAutoresizingMaskIntoConstraints = false
@@ -288,12 +358,12 @@ public final class UserProfilePillView: UIView {
 
         avatarLabel.translatesAutoresizingMaskIntoConstraints = false
         avatarLabel.font = .systemFont(ofSize: 14, weight: .semibold)
-        avatarLabel.textColor = .white
+        avatarLabel.textColor = theme.uiPrimaryText
         avatarLabel.textAlignment = .center
         avatarView.addSubview(avatarLabel)
 
         nameLabel.font = .systemFont(ofSize: 14, weight: .medium)
-        nameLabel.textColor = .white
+        nameLabel.textColor = theme.uiPrimaryText
         nameLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         let stack = UIStackView(
@@ -324,6 +394,10 @@ public final class UserProfilePillView: UIView {
         ])
     }
 
+    public convenience init(palette: SoulCanvasPalette, avatarOnTrailing: Bool = false) {
+        self.init(theme: palette.spec, avatarOnTrailing: avatarOnTrailing)
+    }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
@@ -335,24 +409,30 @@ public final class UserProfilePillView: UIView {
         avatarLabel.text = initial.uppercased()
     }
 
+    public func applyTheme(_ theme: any SoulCanvasThemeProtocol, animated: Bool = false) {
+        glassView.applyTheme(theme, animated: animated)
+        avatarLabel.textColor = theme.uiPrimaryText
+        nameLabel.textColor = theme.uiPrimaryText
+    }
+
     public func applyPalette(_ palette: SoulCanvasPalette) {
-        glassView.applyPalette(palette)
+        applyTheme(palette.spec, animated: false)
     }
 }
 
 /// Circular frosted icon button (default 40x40).
 @MainActor
-public final class GlassCircleButton: UIControl {
+public final class GlassCircleButton: UIControl, SoulCanvasThemeable {
     private let glassView: FrostedGlassView
     private let iconView = UIImageView()
 
     public init(
         systemName: String,
-        palette: SoulCanvasPalette,
+        theme: any SoulCanvasThemeProtocol,
         diameter: CGFloat = 40,
         iconPointSize: CGFloat = 17
     ) {
-        glassView = FrostedGlassView(palette: palette, cornerRadius: diameter / 2, borderAlpha: 0.24)
+        glassView = FrostedGlassView(theme: theme, cornerRadius: diameter / 2, borderAlpha: 0.24)
         super.init(frame: .zero)
 
         glassView.isUserInteractionEnabled = false
@@ -362,7 +442,7 @@ public final class GlassCircleButton: UIControl {
         iconView.translatesAutoresizingMaskIntoConstraints = false
         let config = UIImage.SymbolConfiguration(pointSize: iconPointSize, weight: .medium)
         iconView.image = UIImage(systemName: systemName, withConfiguration: config)
-        iconView.tintColor = .white
+        iconView.tintColor = theme.uiPrimaryText
         iconView.contentMode = .scaleAspectFit
         glassView.contentView.addSubview(iconView)
 
@@ -376,6 +456,15 @@ public final class GlassCircleButton: UIControl {
             iconView.centerXAnchor.constraint(equalTo: glassView.contentView.centerXAnchor),
             iconView.centerYAnchor.constraint(equalTo: glassView.contentView.centerYAnchor)
         ])
+    }
+
+    public convenience init(
+        systemName: String,
+        palette: SoulCanvasPalette,
+        diameter: CGFloat = 40,
+        iconPointSize: CGFloat = 17
+    ) {
+        self.init(systemName: systemName, theme: palette.spec, diameter: diameter, iconPointSize: iconPointSize)
     }
 
     @available(*, unavailable)
@@ -392,8 +481,13 @@ public final class GlassCircleButton: UIControl {
         }
     }
 
+    public func applyTheme(_ theme: any SoulCanvasThemeProtocol, animated: Bool = false) {
+        glassView.applyTheme(theme, animated: animated)
+        iconView.tintColor = theme.uiPrimaryText
+    }
+
     public func applyPalette(_ palette: SoulCanvasPalette) {
-        glassView.applyPalette(palette)
+        applyTheme(palette.spec, animated: false)
     }
 }
 
@@ -501,7 +595,7 @@ public final class WhiteCTAButton: UIControl {
 
 /// Custom frosted pill segmented toggle.
 @MainActor
-public final class GlassPillSegmentControl: UIView {
+public final class GlassPillSegmentControl: UIView, SoulCanvasThemeable {
     private let glassView: FrostedGlassView
     private let stackView = UIStackView()
     private var buttons: [UIButton] = []
@@ -512,8 +606,8 @@ public final class GlassPillSegmentControl: UIView {
 
     public var onSelectionChanged: ((Int) -> Void)?
 
-    public init(titles: [String], palette: SoulCanvasPalette) {
-        glassView = FrostedGlassView(palette: palette, cornerRadius: 20, borderAlpha: 0.22)
+    public init(titles: [String], theme: any SoulCanvasThemeProtocol) {
+        glassView = FrostedGlassView(theme: theme, cornerRadius: 20, borderAlpha: 0.22)
         super.init(frame: .zero)
 
         glassView.translatesAutoresizingMaskIntoConstraints = false
@@ -539,6 +633,10 @@ public final class GlassPillSegmentControl: UIView {
         ])
 
         setTitles(titles)
+    }
+
+    public convenience init(titles: [String], palette: SoulCanvasPalette) {
+        self.init(titles: titles, theme: palette.spec)
     }
 
     @available(*, unavailable)
@@ -574,8 +672,12 @@ public final class GlassPillSegmentControl: UIView {
         updateSelection(animated: false)
     }
 
+    public func applyTheme(_ theme: any SoulCanvasThemeProtocol, animated: Bool = false) {
+        glassView.applyTheme(theme, animated: animated)
+    }
+
     public func applyPalette(_ palette: SoulCanvasPalette) {
-        glassView.applyPalette(palette)
+        applyTheme(palette.spec, animated: false)
     }
 
     private func updateSelection(animated: Bool) {
@@ -604,9 +706,9 @@ public final class GlassPillSegmentControl: UIView {
     }
 }
 
-/// Drop-in visual swatch selector card for switching Soul Canvas themes inside any Settings screen.
+/// Drop-in visual swatch selector card for switching any `SoulCanvasThemeProtocol` themes inside a Settings screen.
 @MainActor
-public final class SoulCanvasThemePickerView: UIView {
+public final class SoulCanvasThemePickerView: UIView, SoulCanvasThemeable {
     private let card: FrostedGlassView
     private let rowStack = UIStackView()
     private let themes: [SoulCanvasThemeSpec]
@@ -614,15 +716,15 @@ public final class SoulCanvasThemePickerView: UIView {
     private let onSelect: (SoulCanvasThemeSpec) -> Void
 
     public init(
-        themes: [SoulCanvasThemeSpec] = SoulCanvasThemeSpec.builtInPresets,
+        themes: [any SoulCanvasThemeProtocol] = SoulCanvasThemeSpec.builtInPresets,
         selectedThemeID: String,
-        palette: SoulCanvasPalette,
+        theme: any SoulCanvasThemeProtocol,
         onSelect: @escaping (SoulCanvasThemeSpec) -> Void
     ) {
-        self.themes = themes
+        self.themes = themes.map(\.themeSpec)
         self.selectedThemeID = selectedThemeID
         self.onSelect = onSelect
-        self.card = FrostedGlassView(palette: palette, cornerRadius: 22)
+        self.card = FrostedGlassView(theme: theme, cornerRadius: 22)
         super.init(frame: .zero)
 
         card.translatesAutoresizingMaskIntoConstraints = false
@@ -649,14 +751,29 @@ public final class SoulCanvasThemePickerView: UIView {
         renderOptions()
     }
 
+    public convenience init(
+        themes: [SoulCanvasThemeSpec] = SoulCanvasThemeSpec.builtInPresets,
+        selectedThemeID: String,
+        palette: SoulCanvasPalette,
+        onSelect: @escaping (SoulCanvasThemeSpec) -> Void
+    ) {
+        self.init(themes: themes, selectedThemeID: selectedThemeID, theme: palette.spec, onSelect: onSelect)
+    }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
+    public func applyTheme(_ theme: any SoulCanvasThemeProtocol, animated: Bool = false) {
+        selectedThemeID = theme.id
+        card.applyTheme(theme, animated: animated)
+        renderOptions()
+    }
+
     public func updateSelection(themeID: String, palette: SoulCanvasPalette) {
         selectedThemeID = themeID
-        card.applyPalette(palette)
+        card.applyTheme(palette.spec, animated: false)
         renderOptions()
     }
 
@@ -681,7 +798,7 @@ public final class SoulCanvasThemePickerView: UIView {
 
             let swatch = UIView()
             swatch.translatesAutoresizingMaskIntoConstraints = false
-            swatch.backgroundColor = theme.swatchColor.uiColor
+            swatch.backgroundColor = theme.uiSwatchColor
             swatch.layer.cornerRadius = 14
             swatch.layer.borderWidth = 2
             swatch.layer.borderColor = UIColor.white.withAlphaComponent(0.75).cgColor
@@ -691,7 +808,7 @@ public final class SoulCanvasThemePickerView: UIView {
             nameLabel.translatesAutoresizingMaskIntoConstraints = false
             nameLabel.text = theme.displayTitle
             nameLabel.font = .systemFont(ofSize: 12.5, weight: isSelected ? .semibold : .medium)
-            nameLabel.textColor = .white
+            nameLabel.textColor = theme.uiPrimaryText
             nameLabel.textAlignment = .center
             nameLabel.isUserInteractionEnabled = false
 
@@ -721,6 +838,8 @@ public final class SoulCanvasThemePickerView: UIView {
         }
     }
 }
+
+// MARK: - Staggered Motion & Hero Typography
 
 /// Staggered spring entrance animation & hero typography helpers.
 @MainActor

@@ -1,95 +1,119 @@
-# 自定义主题与多 App 扩展指南
+# 自定义主题与存储协议扩展指南
 
-除了内置的「橄榄苔藓」「薰衣草暮色」「暖沙晨光」，任何接入 `SoulCanvasTheme` 的 App 都可以用几行代码扩展专属品牌主题。
+借助面向协议设计，其他 App 无需修改 SDK 源码，即可自由扩展**新主题配色**、**自定义持久化层**以及**自定义主题提供者**。
 
 ---
 
-## 1. 定义自定义 `SoulCanvasThemeSpec`
+## 1. 遵循 `SoulCanvasThemeProtocol` 扩展品牌主题
+
+只需提供 `id`、`displayTitle` 和 6 个必要表面 Token（`SoulCanvasSurfaceTokens`），语义 Token（文字/边框/强调色）自动沿用协议默认实现，也可按需覆写：
 
 ```swift
 import SoulCanvasCore
 
-extension SoulCanvasThemeSpec {
-    static let oceanMist = SoulCanvasThemeSpec(
-        id: "oceanMist",
-        displayTitle: "海雾微蓝",
-        subtitle: "清晨海平面的清透蓝灰",
-        baseColor: SoulCanvasColorToken(hex: 0x1E3A4C),
-        deepColor: SoulCanvasColorToken(hex: 0x132633),
-        overlayColor: SoulCanvasColorToken(hex: 0x2B4D63, alpha: 0.40),
-        glassTintColor: SoulCanvasColorToken(hex: 0xFFFFFF, alpha: 0.16),
-        blobColors: [
-            SoulCanvasColorToken(hex: 0x5B92AD, alpha: 0.60),
-            SoulCanvasColorToken(hex: 0xA8CCD9, alpha: 0.38),
-            SoulCanvasColorToken(hex: 0x132633, alpha: 0.75)
-        ],
-        swatchColor: SoulCanvasColorToken(hex: 0x5B92AD)
-    )
+enum BrandTheme: String, SoulCanvasThemeProtocol, CaseIterable {
+    case oceanMist
+    case midnightPine
+
+    var id: String { rawValue }
+
+    var displayTitle: String {
+        switch self {
+        case .oceanMist: return "海雾微蓝"
+        case .midnightPine: return "午夜松林"
+        }
+    }
+
+    var baseColor: SoulCanvasColorToken {
+        switch self {
+        case .oceanMist: return .init(hex: 0x1E3A4C)
+        case .midnightPine: return .init(hex: 0x192E28)
+        }
+    }
+
+    var deepColor: SoulCanvasColorToken {
+        switch self {
+        case .oceanMist: return .init(hex: 0x132633)
+        case .midnightPine: return .init(hex: 0x0F1F1B)
+        }
+    }
+
+    var overlayColor: SoulCanvasColorToken {
+        switch self {
+        case .oceanMist: return .init(hex: 0x2B4D63, alpha: 0.40)
+        case .midnightPine: return .init(hex: 0x234038, alpha: 0.42)
+        }
+    }
+
+    var glassTintColor: SoulCanvasColorToken {
+        .init(hex: 0xFFFFFF, alpha: 0.16)
+    }
+
+    var blobColors: [SoulCanvasColorToken] {
+        switch self {
+        case .oceanMist:
+            return [.init(hex: 0x5B92AD, alpha: 0.60), .init(hex: 0xA8CCD9, alpha: 0.38), .init(hex: 0x132633, alpha: 0.75)]
+        case .midnightPine:
+            return [.init(hex: 0x4E8A78, alpha: 0.58), .init(hex: 0x99C7B7, alpha: 0.36), .init(hex: 0x0F1F1B, alpha: 0.75)]
+        }
+    }
+
+    var swatchColor: SoulCanvasColorToken {
+        switch self {
+        case .oceanMist: return .init(hex: 0x5B92AD)
+        case .midnightPine: return .init(hex: 0x4E8A78)
+        }
+    }
+
+    // 可选：覆写语义强调色
+    var positiveAccent: SoulCanvasColorToken {
+        .init(hex: 0xA8E0D4)
+    }
 }
+```
+
+然后直接交给 `SoulCanvasThemeManager` 或任意组件使用：
+
+```swift
+let manager = SoulCanvasThemeManager(
+    themes: SoulCanvasPreset.allCases + BrandTheme.allCases,
+    defaultTheme: BrandTheme.oceanMist
+)
 ```
 
 ---
 
-## 2. 注册并在 UIKit / SwiftUI 中使用
+## 2. 自定义持久化协议（`SoulCanvasThemeStorage`）
 
-### 使用内置 `SoulCanvasThemeManager`
-
-```swift
-// App 启动时注册额外主题
-SoulCanvasThemeManager.shared.registerTheme(.oceanMist)
-
-// 切换并自动持久化 + 发送 .soulCanvasThemeDidChange 通知
-SoulCanvasThemeManager.shared.select(theme: .oceanMist)
-```
-
-### 在 UIKit 中转换为 `SoulCanvasPalette`
+若你的 App 想把主题同步到 **iCloud KV Store**、**App Group**、**数据库** 或在单测中使用 **内存 Mock**，只需实现 `SoulCanvasThemeStorage`：
 
 ```swift
-import SoulCanvasTheme
-
-let palette = SoulCanvasPalette(spec: .oceanMist) // 自动包装为 .custom(spec)
-backgroundView.applyPalette(palette, animated: true)
-card.applyPalette(palette)
-```
-
-### 在 `SoulCanvasThemePickerView` 中同时展示内置 + 自定义主题
-
-```swift
-let allThemes = SoulCanvasThemeSpec.builtInPresets + [.oceanMist]
-let picker = SoulCanvasThemePickerView(
-    themes: allThemes,
-    selectedThemeID: SoulCanvasThemeManager.shared.currentTheme.id,
-    palette: SoulCanvasPalette(spec: SoulCanvasThemeManager.shared.currentTheme)
-) { spec in
-    SoulCanvasThemeManager.shared.select(theme: spec)
-}
-```
-
----
-
-## 3. 桥接宿主 App 已有偏好系统
-
-如果你的 App 已经有自己的 `UserPreferences`（Codable 结构体）用来统一管理所有设置项，不需要强行拆出两套存储，可以直接把 `SoulCanvasPreset` 作为属性嵌入你的偏好模型：
-
-```swift
+import Foundation
 import SoulCanvasCore
 
-struct MyAppPreferences: Codable, Equatable, Sendable {
-    var theme: SoulCanvasPreset = .oliveMoss
-    var soundEnabled: Bool = true
-}
-```
+@MainActor
+final class ICloudThemeStorage: SoulCanvasThemeStorage {
+    private let store = NSUbiquitousKeyValueStore.default
+    private let key = "app.selectedThemeID"
 
-这样既能完整复用 SDK 的全部视觉组件和配色 Token，又能保持宿主 App 数据模型单一事实来源（Single Source of Truth）。
+    func loadSelectedThemeID() -> String? {
+        store.string(forKey: key)
+    }
+
+    func saveSelectedThemeID(_ themeID: String) {
+        store.set(themeID, forKey: key)
+        store.synchronize()
+    }
+}
+
+let themeManager = SoulCanvasThemeManager(storage: ICloudThemeStorage())
+```
 
 ---
 
-## 4. 自制主题配色自查清单
+## 3. 配色自查清单
 
-为确保自制主题在玻璃卡片与白色文字下观感高级、不刺眼，建议遵循以下参数区间：
-
-- `baseColor` 明度（HSB Brightness）控制在 **25%–45%**，饱和度 **20%–48%**；
-- `deepColor` 比 `baseColor` 明度再低 **8%–12%**；
-- `blobColors` 始终提供 **3 个颜色**：第 1 个中亮提气、第 2 个柔和点缀（Alpha `0.38–0.45`）、第 3 个与 `deepColor` 一致用于压底；
-- `glassTintColor` 使用白色（Alpha `0.16–0.20`）或同色系偏亮色（Alpha `0.22–0.28`），避免过高不透明度削弱磨砂通透感；
-- 验证白色文字（`#FFFFFF`）与次级文字（`#FFFFFF` @ `0.68`）在卡片与背景上的对比度，确保无局部泛白导致文字发虚。
+- `baseColor` 亮度建议 **25%–45%**、饱和度 **20%–48%**，保证白色正文对比度清晰；
+- `deepColor` 亮度比 `baseColor` 再低 **8%–12%**；
+- `blobColors` 始终保持 3 个色值（主光晕 / 柔高亮 / 深压底）；
+- `glassTintColor` Alpha 建议在 **0.16–0.28**，保持玻璃通透感。
